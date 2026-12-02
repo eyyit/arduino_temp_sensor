@@ -1,4 +1,5 @@
 #include "wifi_component.h"
+#include "wifi_ssid_bound.h"
 #include "esphome/core/defines.h"
 
 #ifdef USE_WIFI
@@ -811,8 +812,9 @@ void WiFiComponent::wifi_scan_done_callback_(void *arg, STATUS status, uint32_t 
     if (office_scan && it->authmode != AUTH_WPA2_PSK && it->authmode != AUTH_WPA_WPA2_PSK)
       continue;
     total++;
-    const char *ssid_cstr = reinterpret_cast<const char *>(it->ssid);
-    if ((needs_full || this->matches_configured_network_(ssid_cstr, it->bssid)) && (!office_scan || count < 16)) {
+    char ssid_buf[sizeof(it->ssid) + 1];
+    copy_bounded_ssid(ssid_buf, it->ssid, it->ssid_len);
+    if ((needs_full || this->matches_configured_network_(ssid_buf, it->bssid)) && (!office_scan || count < 16)) {
       count++;
     }
   }
@@ -828,14 +830,15 @@ void WiFiComponent::wifi_scan_done_callback_(void *arg, STATUS status, uint32_t 
   for (bss_info *it = head; it != nullptr; it = STAILQ_NEXT(it, next)) {
     if (office_scan && it->authmode != AUTH_WPA2_PSK && it->authmode != AUTH_WPA_WPA2_PSK)
       continue;
-    const char *ssid_cstr = reinterpret_cast<const char *>(it->ssid);
-    if ((needs_full || this->matches_configured_network_(ssid_cstr, it->bssid)) && (!office_scan || stored < 16)) {
+    char ssid_buf[sizeof(it->ssid) + 1];
+    size_t ssid_len = copy_bounded_ssid(ssid_buf, it->ssid, it->ssid_len);
+    if ((needs_full || this->matches_configured_network_(ssid_buf, it->bssid)) && (!office_scan || stored < 16)) {
       stored++;
       this->scan_result_.emplace_back(
-          bssid_t{it->bssid[0], it->bssid[1], it->bssid[2], it->bssid[3], it->bssid[4], it->bssid[5]}, ssid_cstr,
-          it->ssid_len, it->channel, it->rssi, it->authmode != AUTH_OPEN, it->is_hidden != 0);
+          bssid_t{it->bssid[0], it->bssid[1], it->bssid[2], it->bssid[3], it->bssid[4], it->bssid[5]}, ssid_buf,
+          ssid_len, it->channel, it->rssi, it->authmode != AUTH_OPEN, it->is_hidden != 0);
     } else {
-      this->log_discarded_scan_result_(ssid_cstr, it->bssid, it->rssi, it->channel);
+      this->log_discarded_scan_result_(ssid_buf, it->bssid, it->rssi, it->channel);
     }
   }
   ESP_LOGV(TAG, "Scan complete: %zu found, %zu stored%s", total, this->scan_result_.size(),

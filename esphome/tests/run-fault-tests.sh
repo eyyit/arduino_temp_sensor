@@ -29,3 +29,5 @@ python3 tests/extract_ota_receiver.py
 g++ -std=c++17 -Wall -Wextra -Werror -Wno-unused-variable -Wno-unused-parameter \
   -Itests -Itests/stubs -Icomponents/wifi tests/ota_fault_test.cpp -o /config/ota-fault-test
 /config/ota-fault-test
+g++ -std=c++17 -Wall -Wextra -Werror -Icomponents/wifi tests/wifi_ssid_bound_test.cpp -o /config/wifi-ssid-bound-test
+/config/wifi-ssid-bound-test

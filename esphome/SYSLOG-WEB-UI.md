@@ -6,7 +6,7 @@ five-second Prometheus scraping.
 
 ## Logging
 
-Native ESPHome syslog sends INFO, WARN and ERROR events to **10.0.0.2:514/UDP**,
+Native ESPHome syslog sends INFO, WARN and ERROR events to the configured syslog host (**514/UDP**),
 using RFC5424 and the sensor's existing hostname. Each device's connection marker
 and/or successful-boot event was found in the existing receiver's
 **/var/log/syslog**. No receiver configuration or service restart was necessary.
@@ -77,7 +77,6 @@ Docker launcher: run-observability-upgrade.sh. Runtime validation:
 verify_observability_runtime.py. The fleet builder copies the shared web assets
 and checks the compiled logging configuration for future migrations.
 
-Persistent release directory: **/ssd/docker/sensor-observability-20261024**.
 Each sensor has previous.yaml, previous.bin, the new firmware.bin, build hash/log,
 upload receipts and runtime observations. OTA passwords remain unchanged in the
 existing private firmware directories. Restoring a previous application would use

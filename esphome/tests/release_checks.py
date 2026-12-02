@@ -24,9 +24,70 @@ class ConfigLoader(yaml.SafeLoader):
 
 ConfigLoader.add_constructor('!secret', lambda loader, node: Secret(loader.construct_scalar(node)))
 
-def load(path, config=False):
+@dataclass(frozen=True)
+class Include:
+    name: str
+
+ConfigLoader.add_constructor('!include', lambda loader, node: Include(loader.construct_scalar(node)))
+
+def _merge(base, override):
+    # ESPHome's plain mapping/list/scalar merge; extension tags are rejected.
+    if isinstance(base, dict) and isinstance(override, dict):
+        result = dict(base)
+        for key, value in override.items():
+            result[key] = _merge(base.get(key), value)
+        return result
+    if isinstance(base, list) and isinstance(override, list):
+        return base + override
+    return base if override is None else override
+
+def _packages(config):
+    if not isinstance(config, dict) or 'packages' not in config:
+        return config
+    packages = config['packages']
+    require(isinstance(packages, (dict, list)), 'Invalid local packages')
+    entries = packages.values() if isinstance(packages, dict) else packages
+    result = {}
+    for package in entries:
+        require(isinstance(package, dict) and 'url' not in package,
+                'Only local package mappings are supported')
+        result = _merge(result, _packages(package))
+    return _merge(result, {k: v for k, v in config.items() if k != 'packages'})
+
+def _expand(value, path, root, files, nodes=()):
+    if isinstance(value, Include):
+        name = value.name
+        require(bool(name) and not Path(name).is_absolute() and
+                '://' not in name and '\\' not in name,
+                'Only relative local includes are supported')
+        return _read_config(path.parent / name, root, files)
+    if not isinstance(value, (dict, list)):
+        return value
+    require(id(value) not in nodes, 'Cyclic YAML aliases')
+    nodes = nodes + (id(value),)
+    if isinstance(value, list):
+        return [_expand(v, path, root, files, nodes) for v in value]
+    require(all(isinstance(k, str) for k in value), 'Configuration keys must be strings')
+    return {k: _expand(v, path, root, files, nodes) for k, v in value.items()}
+
+def _read_config(path, root, files):
+    path = path.resolve()
+    require(path.is_relative_to(root), 'Include escapes configuration root')
+    require(path.suffix in ('.yaml', '.yml'), 'Only YAML includes are supported')
+    require(path not in files and len(files) < 32, 'Cyclic or excessive includes')
+    value = yaml.load(path.read_text(), Loader=ConfigLoader)
+    return _packages(_expand(value, path, root, files + (path,)))
+
+def load(path, config=False, *, root=None):
     try:
-        return yaml.load(Path(path).read_text(), Loader=ConfigLoader if config else yaml.SafeLoader)
+        path = Path(path)
+        if not config:
+            return yaml.safe_load(path.read_text())
+        # Never infer a wider boundary from an include or a symlink.
+        boundary = Path(root).resolve() if root is not None else path.absolute().parent.resolve()
+        result = _read_config(path, boundary, ())
+        require(isinstance(result, dict), 'Configuration must be a mapping')
+        return result
     except Exception:
         raise ReleaseError('Cannot safely parse required configuration') from None
 
@@ -52,14 +113,26 @@ def validate_credentials(secrets, provenance):
             'WiFi does not match recorded AirScape provisioning source')
 
 EXPECTED = {'on_begin': True, 'on_end': False, 'on_error': False}
+RESTART_CALL = re.compile(r'\b(?:ESP\.restart|App\.safe_reboot)\s*\(')
+
+def contains_restart_action(value):
+    if isinstance(value, dict):
+        return any(
+            (key == 'lambda' and isinstance(child, str) and RESTART_CALL.search(child)) or
+            contains_restart_action(child)
+            for key, child in value.items()
+        )
+    if isinstance(value, list):
+        return any(contains_restart_action(item) for item in value)
+    return False
+
 def validate_config(config):
-    intervals = config.get('interval', [])
-    require(len(intervals) == 1 and intervals[0].get('interval') == '24h' and
-            intervals[0].get('startup_delay') == '24h' and
-            intervals[0].get('then') == [{'lambda': 'ESP.restart();'}],
-            'Daily restart must wait a full 24h after boot')
-    require(config.get('wifi', {}).get('ssid') == Secret('wifi_ssid') and
-            config['wifi'].get('password') == Secret('wifi_password'), 'WiFi must reference private secrets')
+    wifi = config.get('wifi', {})
+    require(isinstance(wifi, dict), 'WiFi configuration is required')
+    require(not contains_restart_action(config),
+            'Scheduled restart actions are not allowed')
+    require(wifi.get('ssid') == Secret('wifi_ssid') and
+            wifi.get('password') == Secret('wifi_password'), 'WiFi must reference private secrets')
     receivers = config.get('ota')
     require(isinstance(receivers, list) and len(receivers) == 1, 'Exactly one native OTA receiver required')
     receiver = receivers[0]
@@ -84,12 +157,7 @@ def validate_generated(source, secrets):
     # Comments contain configuration previews and must never satisfy a check.
     source = re.sub(r'/\*.*?\*/', '', source, flags=re.S)
     source = '\n'.join(line for line in source.splitlines() if not line.lstrip().startswith('//'))
-    timers = re.findall(r'new\((\w+)\)\s+interval::IntervalTrigger\(\);', source)
-    require(len(timers) == 1, 'Exactly one compiled daily restart timer required')
-    timer = re.escape(timers[0])
-    require(re.search(timer + r'->set_update_interval\(86400000\);', source) is not None and
-            re.search(timer + r'->set_startup_delay\(86400000\);', source) is not None,
-            'Compiled daily restart startup delay is missing or incorrect')
+    require(not RESTART_CALL.search(source), 'Compiled scheduled restart is not allowed')
     ssids = re.findall(r'(\w+)\.set_ssid\((' + LITERAL + r')\);', source)
     require(len(ssids) == 1 and decode_literal(ssids[0][1]) == secrets['wifi_ssid'], 'Compiled SSID mismatch')
     ap = ssids[0][0]

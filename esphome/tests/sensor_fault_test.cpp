@@ -131,7 +131,27 @@ int main() {
   power.good(); assert((power.regs[0xf2] & 7) == 1); // full setup restores humidity
   FakeBME nvm; nvm.regs[0xf3] = 1; nvm.setup(); nvm.invalid();
   nvm.regs[0xf3] = 0; nvm.good();
-  for (int channel : {0xf7, 0xfa, 0xfd}) {
+  FakeBME below; below.raw(0xfa, 0x7fff0); below.good();
+  FakeBME center; center.raw(0xfa, 0x80000); center.good();
+  FakeBME above; above.raw(0xfa, 0x80010); above.good();
+  assert(std::isfinite(center.t.state));
+  assert(below.t.state < center.t.state && center.t.state < above.t.state);
+  assert(center.t.state - below.t.state < 0.1f);
+  assert(above.t.state - center.t.state < 0.1f);
+  FakeBME disabled_temp;
+  disabled_temp.set_temperature_oversampling(BME280_OVERSAMPLING_NONE);
+  disabled_temp.raw(0xfa, 0x80000);
+  disabled_temp.update(); disabled_temp.run_pending(); disabled_temp.invalid();
+  FakeBME lost_config;
+  lost_config.raw(0xfa, 0x80000);
+  lost_config.update();
+  lost_config.regs[0xf4] = 0;
+  lost_config.run_pending(); lost_config.invalid();
+  FakeBME config_read_failure;
+  config_read_failure.raw(0xfa, 0x80000);
+  config_read_failure.update(); config_read_failure.bad_read = 0xf4;
+  config_read_failure.run_pending(); config_read_failure.invalid();
+  for (int channel : {0xf7, 0xfd}) {
     FakeBME f; f.good();
     if (channel == 0xfd) { f.regs[0xfd] = 0x80; f.regs[0xfe] = 0; }
     else f.raw(channel, 0x80000);

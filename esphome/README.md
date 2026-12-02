@@ -21,7 +21,7 @@ credential provenance at `.private/wifi-provenance.json` and fails closed when
 it is absent. Neither file belongs in Git.
 
 Hardware remains GPIO4 SDA / GPIO5 SCL, BME280 0x76, forced 1x sampling every
-5 seconds, with 1 MB LittleFS reserved. Syslog goes to 10.0.0.2:514/UDP.
+5 seconds, with 1 MB LittleFS reserved. Syslog goes to `!secret syslog_host` on port 514/UDP.
 
 ## Docker-only tests
 
@@ -51,5 +51,4 @@ its server release directories; moving source does not change its configured
 input paths. Future releases must explicitly synchronize reviewed source before
 using that tooling.
 
-Release archive: `/ssd/docker/sensor-observability-20261024/`.
 The deployment notes describe the October 24 release, not a fresh runtime check.

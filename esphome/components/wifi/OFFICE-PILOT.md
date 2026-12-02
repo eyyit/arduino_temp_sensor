@@ -1,10 +1,12 @@
 # Local Wi-Fi override
 
-Vendored from the official ESPHome 2026.10.0 Docker image pinned in
-../../README.md.
-This is an ESP8266-only climate sensor override, not a general-purpose ESPHome
-Wi-Fi replacement. Do not use with another platform or ESPHome release without
-review. Upstream source is licensed GPL-3.0; see UPSTREAM-LICENSE.
+Vendored from the official ESPHome 2026.10.0 Docker image pinned in build.sh.
+This ESP8266-only override is used by the five environment sensor profiles,
+following the original Office pilot. ESPHome 2026.10.1 was reviewed against
+2026.10.0: all 17 upstream Wi-Fi/BME280 counterpart files matched the accepted
+hashes, and production fault, credential and compiled OTA-layout checks passed.
+Other platforms and changed upstream counterparts require review. Upstream
+source is licensed GPL-3.0; see UPSTREAM-LICENSE.
 
 Local modifications are in wifi_component.h, wifi_component.cpp,
 wifi_component_esp8266.cpp, and the added office_roaming_policy.h.
@@ -51,9 +53,14 @@ are unchanged; they are not the mechanism used to recover the stuck scan.
 WiFi Scan Recoveries counts adapter recovery episodes per boot. Existing
 five-minute roaming scan cooldown is preserved after recovery.
 
-Native password-protected OTA is configured in each device YAML.
-The office_ota_interlock.h integration suppresses new scans and defers radio
-recovery during OTA; completed results cannot initiate roaming while it is busy. This is not
-AirScape's task-priority implementation: ESP8266 ESPHome uses a cooperative main
-loop, and RF activity can interrupt metrics delivery. No RF or sensor acquisition
-latency acceptance is claimed from compilation or host policy tests.
+Native password-protected ESPHome OTA is now wired into all five profiles.
+The start callback sets the local OTA interlock; end/error callbacks release it.
+The interlock suppresses conflicting roaming/scan recovery during upload.
+Release checks verify the generated authentication setter and exact callback
+wiring. HTTP uploads remain disabled. Production deployment uses the separate
+host-side release runner, which injects a profile-specific identity marker,
+checks device identity and current readings, and retains the old production
+application for recovery. This is not AirScape's task-priority implementation:
+ESP8266 ESPHome uses a cooperative main loop, and RF activity can interrupt
+metrics delivery. Compilation and policy tests do not establish physical OTA,
+RF, flash or power-loss recovery behavior.

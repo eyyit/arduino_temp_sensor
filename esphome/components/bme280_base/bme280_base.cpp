@@ -246,6 +246,19 @@ void BME280Component::update() {
       this->sensor_failed_("Measurement read failed");
       return;
     }
+    int32_t const raw_temperature =
+        (((data[3] & 0xFF) << 16) | ((data[4] & 0xFF) << 8) | data[5]) >> 4;
+    if (raw_temperature == 0x80000) {
+      uint8_t control_meas = 0;
+      if (!this->read_byte(BME280_REGISTER_CONTROL, &control_meas)) {
+        this->sensor_failed_("Measurement configuration read failed");
+        return;
+      }
+      if (((control_meas >> 5) & 0x07) != this->temperature_oversampling_) {
+        this->sensor_failed_("Measurement configuration mismatch");
+        return;
+      }
+    }
     int32_t t_fine = 0;
     float const temperature = this->read_temperature_(data, &t_fine);
     if (!std::isfinite(temperature)) {
@@ -299,7 +312,8 @@ void BME280Component::loop() {
 float BME280Component::read_temperature_(const uint8_t *data, int32_t *t_fine) {
   int32_t adc = ((data[3] & 0xFF) << 16) | ((data[4] & 0xFF) << 8) | (data[5] & 0xFF);
   adc >>= 4;
-  if (adc == 0x80000) {
+  if (adc == 0x80000 &&
+      this->temperature_oversampling_ == BME280_OVERSAMPLING_NONE) {
     // temperature was disabled
     return NAN;
   }

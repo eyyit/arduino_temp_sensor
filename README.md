@@ -12,7 +12,7 @@ manual compilation and private provisioning requirements.
 - [Firmware and UI tests](esphome/tests/)
 - [Syslog and web UI release notes](esphome/SYSLOG-WEB-UI.md)
 
-The firmware exposes Prometheus metrics and sends event logs to 10.0.0.2:514/UDP.
+The firmware exposes Prometheus metrics and sends event logs to a configured syslog host (RFC5424/UDP).
 Build/update orchestration and history migration remain outside this repository.
 Credentials, compiled binaries and private deployment records must not be committed.
 

@@ -56,9 +56,8 @@ if (typeof document !== 'undefined') {
         <div><dt>Heap fragmentation</dt><dd id="fragmentation">—</dd></div><div><dt>Roaming attempts</dt><dd id="roams">—</dd></div>
         <div><dt>Wi-Fi scans</dt><dd id="scans">—</dd></div><div><dt>Scan errors</dt><dd id="scan-errors">—</dd></div>
         <div><dt>Scan recoveries</dt><dd id="recoveries">—</dd></div></dl>
-      <p class="log-destination">Event logs → 10.0.0.2:514 · UDP, best effort</p></details>
-    <footer><a href="https://grafana.eyyit.com/d/0VH08B5Zk/environment" target="_blank" rel="noopener">View history in Grafana <span aria-hidden="true">↗</span></a>
-      <a href="/metrics">Prometheus metrics</a><span>Updates every 5 seconds</span></footer>
+      <p class="log-destination">Event logs → configured syslog host (RFC5424 UDP)</p></details>
+    <footer><a href="/metrics">Prometheus metrics</a><span>Updates every 5 seconds</span></footer>
   </main>`;
   const el = id => document.getElementById(id);
   const set = (id, value) => { if (el(id).textContent !== value) el(id).textContent = value; };

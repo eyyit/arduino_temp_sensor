@@ -18,7 +18,7 @@ driver needed for serial access; all firmware tests and builds stayed in Docker.
 
 ## Diagnosis
 
-Serial output at 115200 baud confirms MAC 5C:CF:7F:92:EA:79, the office device.
+Serial output at 115200 baud confirms MAC <redacted>, the office device.
 The user pressed RST once while capture was active. Logs show repeated normal
 setup completion, software resets (`rst cause:2`), and increasing unsuccessful
 boot counters. This was not an exception stack requiring address decoding.
